@@ -1,0 +1,113 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="style.css" />
+    <title>Denilson-portfólio</title>
+  </head>
+  <body>
+    <div class="particulas"></div>
+    <div class="particulas2"></div>
+    <nav class="navegacao">
+      <ul class="menu">
+        <li>
+          <a href="#home" class="menu-link">Inicio</a>
+        </li>
+        <li>
+          <a href="#sobre" class="menu-link">Sobre</a>
+        </li>
+        <li>
+          <a href="#projetos" class="menu-link">Projetos</a>
+        </li>
+        <li>
+          <a href="#contatos" class="menu-link">Contatos</a>
+        </li>
+      </ul>
+    </nav>
+    <main id="home" class="cabecalho">
+      <div>
+        <img src="img/meu-portfolio.jpeg" id="foto" alt="Foto de Denilson" />
+        <h1>Denilson da Silva Nascimento</h1>
+        <p class="subtitulo">Desenvolvedor Front End</p>
+      </div>
+    </main>
+    <section id="sobre" class="sobre">
+      <h2 class="sobre-titulo">Sobre mim</h2>
+      <div class="sobre-conteudo">
+        <p class="sobre-paragrafo">
+          Olá, meu nome é Denilson, mas pode me chamar de Deni, sou um estudante
+          de ciência da computação, apaixonado por jogos e desenvolvimento front
+          end, aqui irá encontrar alguns dos meus projetos pessoais, fique a
+          vontade, e espero que goste!
+        </p>
+      </div>
+    </section>
+    <section id="projetos" class="projetos">
+      <h2 class="projetos-titulo">Meus projetos</h2>
+      <div class="projetos-conteudo">
+        <div class="projetos-card">
+          <img src="img/projetos1.jpeg" alt="projeto 1" class="projetos-imagens" />
+          <a href="projetos/Xadrez/xadrez.html" class="botao-projeto">
+            <div class="projetos-texto">
+              <h3 class="projetos-nome">Xadrez</h3>
+              <p class="projetos-paragrafo">
+                Nesse projeto, foi criado um tabuleiro de xadrez funcional, com
+                algumas regras, atualmente não tem uma IA e o modo de jogo é
+                local
+              </p>
+            </div>
+          </a>
+        </div>
+        <div class="projetos-card">
+          <img src="img/projetos2.jpeg" alt="projeto 2" class="projetos-imagens" />
+          <div class="projetos-texto">
+            <h3 class="projetos-nome">Projeto 2</h3>
+            <p class="projetos-paragrafo">o projeto tal faz tal coisa</p>
+          </div>
+        </div>
+        <div class="projetos-card">
+          <img src="img/projetos3.jpeg" alt="projeto 2" class="projetos-imagens" />
+          <div class="projetos-texto">
+            <h3 class="projetos-nome">Projeto 2</h3>
+            <p class="projetos-paragrafo">o projeto tal faz tal coisa</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="contatos" class="contatos">
+      <h2 class="contatos-titulo">Entre em Contato</h2>
+
+      <form
+        class="formulario-contato"
+        id="formulario"
+        onsubmit="enviarEmail(event)"
+      >
+        <div class="formulario-campo">
+          <input placeholder="Nome" class="campo-form" id="nome" />
+        </div>
+        <div class="formulario-campo">
+          <textarea
+            placeholder="Digite sua Mensagem"
+            class="campo-form"
+            rows="6"
+            id="mensagem"
+          ></textarea>
+        </div>
+        <button type="submit" class="botao-form">Enviar Email</button>
+      </form>
+    </section>
+    <script>
+      function enviarEmail(event) {
+        event.preventDefault();
+
+        const nome = document.getElementById("nome");
+        const mensagem = document.getElementById("mensagem");
+        const email = "ddsn22258@gmail.com";
+        const texto = `Olá Me chamo ${nome.value}, ${mensagem.value}`;
+        const assunto = "Contato pelo Portfólio";
+        const url = `mailto:${email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`;
+        window.location.href = url;
+      }
+    </script>
+  </body>
+</html>

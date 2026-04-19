@@ -1,0 +1,2147 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!--grupo de caracteres-->
+
+    <link rel="stylesheet" href="xadrez.css" />
+    <!--vincular o css-->
+
+    <title>Xadrez Game</title>
+    <!--Titulo da pagina (nome da aba)-->
+  </head>
+  <body>
+    <div id="jogo">
+      <h2 id="vez"></h2>
+
+      <div id="painelStatus">
+        <p id="mensagemJogo"></p>
+        <button id="botaoReiniciar" style="display: none">
+          Recomeçar partida
+        </button>
+      </div>
+
+      <div id="areaJogo">
+        <div id="capturadasPretas"></div>
+        <div id="tabuleiro"></div>
+        <div id="capturadasBrancas"></div>
+      </div>
+      <div id="historico">
+        <h3>Jogadas</h3>
+        <div id="listaJogadas"></div>
+      </div>
+    </div>
+    <div id="menuPromocao" style="display: none">
+      <div data-peca="rainha">♛</div>
+      <div data-peca="torre">♜</div>
+      <div data-peca="bispo">♝</div>
+      <div data-peca="cavalo">♞</div>
+    </div>
+    <!--Caixa/área vazia na página, irá servir como tabuleiro-->
+
+    <script>
+      function limparDestaquesDeXeque() {
+        const casas = document.querySelectorAll(
+          ".casaReiEmXeque, .casaPecaDandoXeque",
+        );
+
+        casas.forEach(function (casa) {
+          casa.classList.remove("casaReiEmXeque");
+          casa.classList.remove("casaPecaDandoXeque");
+        });
+      }
+
+      function encontrarPecaQueAtaca(linha, coluna, corDoRei) {
+        const pecas = document.querySelectorAll(".peca");
+
+        for (let peca of pecas) {
+          if (peca.dataset.cor === corDoRei) continue;
+
+          const casa = peca.parentElement;
+          const l = parseInt(casa.dataset.linha);
+          const c = parseInt(casa.dataset.coluna);
+
+          const dl = linha - l;
+          const dc = coluna - c;
+
+          // PEÃO
+          if (
+            peca.classList.contains("peaoBranco") ||
+            peca.classList.contains("peaoPreto")
+          ) {
+            const direcao = peca.dataset.cor === "branca" ? -1 : 1;
+
+            if (dl === direcao && Math.abs(dc) === 1) {
+              return peca;
+            }
+          }
+
+          // CAVALO
+          if (
+            peca.classList.contains("cavaloBranco") ||
+            peca.classList.contains("cavaloPreto")
+          ) {
+            if (
+              (Math.abs(dl) === 2 && Math.abs(dc) === 1) ||
+              (Math.abs(dl) === 1 && Math.abs(dc) === 2)
+            ) {
+              return peca;
+            }
+          }
+
+          // REI
+          if (
+            peca.classList.contains("reiBranco") ||
+            peca.classList.contains("reiPreto")
+          ) {
+            if (Math.abs(dl) <= 1 && Math.abs(dc) <= 1) {
+              return peca;
+            }
+          }
+
+          // TORRE / RAINHA
+          if (
+            peca.classList.contains("torreBranca") ||
+            peca.classList.contains("torrePreta") ||
+            peca.classList.contains("rainhaBranca") ||
+            peca.classList.contains("rainhaPreta")
+          ) {
+            if ((dl === 0 || dc === 0) && caminhoLivre(l, c, linha, coluna)) {
+              return peca;
+            }
+          }
+
+          // BISPO / RAINHA
+          if (
+            peca.classList.contains("bispoBranco") ||
+            peca.classList.contains("bispoPreto") ||
+            peca.classList.contains("rainhaBranca") ||
+            peca.classList.contains("rainhaPreta")
+          ) {
+            if (
+              Math.abs(dl) === Math.abs(dc) &&
+              caminhoLivre(l, c, linha, coluna)
+            ) {
+              return peca;
+            }
+          }
+        }
+
+        return null;
+      }
+
+      function atualizarSpriteDaPeca(peca) {
+        const casa = peca.parentElement;
+        if (!casa) return;
+
+        const casaEhBranca = casa.classList.contains("casaBranca");
+
+        const classesParaRemover = [
+          "peaoBrancoCasaBranca",
+          "peaoBrancoCasaPreta",
+          "peaoPretoCasaBranca",
+          "peaoPretoCasaPreta",
+
+          "cavaloBrancoCasaBranca",
+          "cavaloBrancoCasaPreta",
+          "cavaloPretoCasaBranca",
+          "cavaloPretoCasaPreta",
+
+          "torreBrancaCasaBranca",
+          "torreBrancaCasaPreta",
+          "torrePretaCasaBranca",
+          "torrePretaCasaPreta",
+
+          "bispoBrancoCasaBranca",
+          "bispoBrancoCasaPreta",
+          "bispoPretoCasaBranca",
+          "bispoPretoCasaPreta",
+
+          "rainhaBrancaCasaBranca",
+          "rainhaBrancaCasaPreta",
+          "rainhaPretaCasaBranca",
+          "rainhaPretaCasaPreta",
+
+          "reiBrancoCasaBranca",
+          "reiBrancoCasaPreta",
+          "reiPretoCasaBranca",
+          "reiPretoCasaPreta",
+        ];
+
+        peca.classList.remove(...classesParaRemover);
+
+        if (peca.classList.contains("peaoBranco")) {
+          peca.classList.add(
+            casaEhBranca ? "peaoBrancoCasaBranca" : "peaoBrancoCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("peaoPreto")) {
+          peca.classList.add(
+            casaEhBranca ? "peaoPretoCasaBranca" : "peaoPretoCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("cavaloBranco")) {
+          peca.classList.add(
+            casaEhBranca ? "cavaloBrancoCasaBranca" : "cavaloBrancoCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("cavaloPreto")) {
+          peca.classList.add(
+            casaEhBranca ? "cavaloPretoCasaBranca" : "cavaloPretoCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("torreBranca")) {
+          peca.classList.add(
+            casaEhBranca ? "torreBrancaCasaBranca" : "torreBrancaCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("torrePreta")) {
+          peca.classList.add(
+            casaEhBranca ? "torrePretaCasaBranca" : "torrePretaCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("bispoBranco")) {
+          peca.classList.add(
+            casaEhBranca ? "bispoBrancoCasaBranca" : "bispoBrancoCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("bispoPreto")) {
+          peca.classList.add(
+            casaEhBranca ? "bispoPretoCasaBranca" : "bispoPretoCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("rainhaBranca")) {
+          peca.classList.add(
+            casaEhBranca ? "rainhaBrancaCasaBranca" : "rainhaBrancaCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("rainhaPreta")) {
+          peca.classList.add(
+            casaEhBranca ? "rainhaPretaCasaBranca" : "rainhaPretaCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("reiBranco")) {
+          peca.classList.add(
+            casaEhBranca ? "reiBrancoCasaBranca" : "reiBrancoCasaPreta",
+          );
+        }
+
+        if (peca.classList.contains("reiPreto")) {
+          peca.classList.add(
+            casaEhBranca ? "reiPretoCasaBranca" : "reiPretoCasaPreta",
+          );
+        }
+      }
+
+      function atualizarVez() {
+        document.getElementById("vez").textContent = "Vez: " + turno;
+      }
+      let turno = "branca";
+      let pecaSelecionada = null;
+      atualizarVez();
+      let jogoAcabou = false;
+      let peaoPromovendo = null;
+      let ultimoDuploPasso = null;
+      let contador50 = 0;
+      let historicoPosicoes = {};
+      let numeroJogada = 1;
+      let linhaJogadaAtual = null;
+
+      const mensagemJogo = document.getElementById("mensagemJogo");
+      const botaoReiniciar = document.getElementById("botaoReiniciar");
+
+      function mostrarMensagem(texto) {
+        if (jogoAcabou) return;
+        mensagemJogo.textContent = texto;
+      }
+
+      function limparMensagem() {
+        mensagemJogo.textContent = "";
+      }
+
+      function mostrarFimDeJogo(texto) {
+        mensagemJogo.textContent = texto;
+        botaoReiniciar.style.display = "inline-block";
+      }
+
+      botaoReiniciar.addEventListener("click", function () {
+        location.reload();
+      });
+
+      //procura no html o elemento com o id tabuleiro e guarda numa variavel de nome tabuleiro
+      const tabuleiro = document.getElementById("tabuleiro");
+      function limparMovimentos() {
+        const casas = document.querySelectorAll(
+          ".movimentoPossivel, .capturaPossivel",
+        );
+
+        casas.forEach(function (casa) {
+          casa.classList.remove("movimentoPossivel");
+          casa.classList.remove("capturaPossivel");
+          delete casa.dataset.enPassant;
+        });
+      }
+
+      function nomeDaPecaParaHistorico(peca) {
+        if (
+          peca.classList.contains("peaoBranco") ||
+          peca.classList.contains("peaoPreto")
+        ) {
+          return "Peão";
+        }
+
+        if (
+          peca.classList.contains("cavaloBranco") ||
+          peca.classList.contains("cavaloPreto")
+        ) {
+          return "Cavalo";
+        }
+
+        if (
+          peca.classList.contains("bispoBranco") ||
+          peca.classList.contains("bispoPreto")
+        ) {
+          return "Bispo";
+        }
+
+        if (
+          peca.classList.contains("torreBranca") ||
+          peca.classList.contains("torrePreta")
+        ) {
+          return "Torre";
+        }
+
+        if (
+          peca.classList.contains("rainhaBranca") ||
+          peca.classList.contains("rainhaPreta")
+        ) {
+          return "Rainha";
+        }
+
+        if (
+          peca.classList.contains("reiBranco") ||
+          peca.classList.contains("reiPreto")
+        ) {
+          return "Rei";
+        }
+
+        return "Peça";
+      }
+
+      function registrarJogada(peca, origem, destino, houveCaptura) {
+        const lista = document.getElementById("listaJogadas");
+        const nomePeca = nomeDaPecaParaHistorico(peca);
+        const texto = houveCaptura
+          ? `${nomePeca} ${origem} x ${destino}`
+          : `${nomePeca} ${origem} → ${destino}`;
+
+        if (peca.dataset.cor === "branca") {
+          linhaJogadaAtual = document.createElement("div");
+          linhaJogadaAtual.classList.add("linhaJogada");
+
+          const numero = document.createElement("div");
+          numero.classList.add("numeroJogada");
+          numero.textContent = numeroJogada + ".";
+
+          const jogadaBranca = document.createElement("div");
+          jogadaBranca.classList.add("jogadaBranca");
+          jogadaBranca.textContent = texto;
+
+          const jogadaPreta = document.createElement("div");
+          jogadaPreta.classList.add("jogadaPreta");
+
+          linhaJogadaAtual.appendChild(numero);
+          linhaJogadaAtual.appendChild(jogadaBranca);
+          linhaJogadaAtual.appendChild(jogadaPreta);
+
+          lista.appendChild(linhaJogadaAtual);
+        } else {
+          if (linhaJogadaAtual) {
+            linhaJogadaAtual.children[2].textContent = texto;
+            numeroJogada++;
+          }
+        }
+
+        lista.scrollTop = lista.scrollHeight;
+      }
+
+      //promoção
+
+      function abrirMenuPromocao(peao, casa) {
+        peaoPromovendo = peao;
+
+        const menu = document.getElementById("menuPromocao");
+        menu.style.display = "flex";
+
+        const rect = casa.getBoundingClientRect();
+
+        menu.style.top = rect.top + "px";
+        menu.style.left = rect.left + "px";
+      }
+
+      document.querySelectorAll("#menuPromocao div").forEach((opcao) => {
+        opcao.addEventListener("click", function () {
+          const tipo = opcao.dataset.peca;
+
+          promoverPeao(tipo);
+
+          document.getElementById("menuPromocao").style.display = "none";
+        });
+      });
+
+      function promoverPeao(tipo) {
+        const peao = peaoPromovendo;
+        const casa = peao.parentElement;
+        const cor = peao.dataset.cor;
+
+        const novaPeca = document.createElement("div");
+        novaPeca.classList.add("peca");
+        novaPeca.dataset.cor = cor;
+        novaPeca.dataset.moveu = "sim";
+
+        if (tipo === "rainha") {
+          novaPeca.classList.add(
+            cor === "branca" ? "rainhaBranca" : "rainhaPreta",
+          );
+          configurarRainha(novaPeca);
+        }
+
+        if (tipo === "torre") {
+          novaPeca.classList.add(
+            cor === "branca" ? "torreBranca" : "torrePreta",
+          );
+          configurarTorre(novaPeca);
+        }
+
+        if (tipo === "bispo") {
+          novaPeca.classList.add(
+            cor === "branca" ? "bispoBranco" : "bispoPreto",
+          );
+          configurarBispo(novaPeca);
+        }
+
+        if (tipo === "cavalo") {
+          novaPeca.classList.add(
+            cor === "branca" ? "cavaloBranco" : "cavaloPreto",
+          );
+          configurarCavalo(novaPeca);
+        }
+
+        casa.removeChild(peao);
+        casa.appendChild(novaPeca);
+        atualizarSpriteDaPeca(novaPeca);
+
+        peaoPromovendo = null;
+        pecaSelecionada = null;
+        limparMovimentos();
+
+        document.getElementById("menuPromocao").style.display = "none";
+
+        if (turno === "branca") {
+          turno = "preta";
+        } else {
+          turno = "branca";
+        }
+
+        atualizarVez();
+
+        if (verificarXequeMate(turno)) {
+          verificarXeque();
+          mostrarFimDeJogo("XEQUE-MATE!");
+          jogoAcabou = true;
+        } else {
+          verificarXeque();
+        }
+      }
+
+      //en passant
+
+      function marcarEnPassant(peao, linha, coluna) {
+        if (!ultimoDuploPasso) return;
+        if (ultimoDuploPasso.cor === peao.dataset.cor) return;
+
+        const direcao = peao.dataset.cor === "branca" ? -1 : 1;
+
+        // O peão inimigo que andou 2 casas precisa estar ao lado
+        if (ultimoDuploPasso.linha !== linha) return;
+        if (Math.abs(ultimoDuploPasso.coluna - coluna) !== 1) return;
+
+        const casaDestino = document.querySelector(
+          `[data-linha="${linha + direcao}"][data-coluna="${ultimoDuploPasso.coluna}"]`,
+        );
+
+        if (!casaDestino) return;
+        if (casaDestino.children.length > 0) return;
+
+        casaDestino.classList.add("capturaPossivel");
+        casaDestino.dataset.enPassant = "sim";
+      }
+
+      //roque
+
+      function getCasa(linha, coluna) {
+        return document.querySelector(
+          `[data-linha="${linha}"][data-coluna="${coluna}"]`,
+        );
+      }
+
+      function torrePodeRoque(torre, cor) {
+        if (!torre) return false;
+        if (torre.dataset.cor !== cor) return false;
+        if (torre.dataset.moveu !== "nao") return false;
+
+        if (
+          !torre.classList.contains("torreBranca") &&
+          !torre.classList.contains("torrePreta")
+        ) {
+          return false;
+        }
+
+        return true;
+      }
+
+      function podeFazerRoquePequeno(rei) {
+        if (rei.dataset.moveu !== "nao") return false;
+
+        const casaRei = rei.parentElement;
+        const linha = parseInt(casaRei.dataset.linha);
+        const coluna = parseInt(casaRei.dataset.coluna);
+        const cor = rei.dataset.cor;
+
+        if (casaEstaSendoAtacada(linha, coluna, cor)) return false;
+
+        const casa1 = getCasa(linha, coluna + 1);
+        const casa2 = getCasa(linha, coluna + 2);
+        const casaTorre = getCasa(linha, 7);
+
+        if (!casa1 || !casa2 || !casaTorre) return false;
+        if (casa1.children.length > 0 || casa2.children.length > 0)
+          return false;
+
+        const torre = casaTorre.children[0];
+        if (!torrePodeRoque(torre, cor)) return false;
+
+        if (casaEstaSendoAtacada(linha, coluna + 1, cor)) return false;
+        if (casaEstaSendoAtacada(linha, coluna + 2, cor)) return false;
+
+        return true;
+      }
+
+      function podeFazerRoqueGrande(rei) {
+        if (rei.dataset.moveu !== "nao") return false;
+
+        const casaRei = rei.parentElement;
+        const linha = parseInt(casaRei.dataset.linha);
+        const coluna = parseInt(casaRei.dataset.coluna);
+        const cor = rei.dataset.cor;
+
+        if (casaEstaSendoAtacada(linha, coluna, cor)) return false;
+
+        const casa1 = getCasa(linha, coluna - 1);
+        const casa2 = getCasa(linha, coluna - 2);
+        const casa3 = getCasa(linha, coluna - 3);
+        const casaTorre = getCasa(linha, 0);
+
+        if (!casa1 || !casa2 || !casa3 || !casaTorre) return false;
+        if (
+          casa1.children.length > 0 ||
+          casa2.children.length > 0 ||
+          casa3.children.length > 0
+        ) {
+          return false;
+        }
+
+        const torre = casaTorre.children[0];
+        if (!torrePodeRoque(torre, cor)) return false;
+
+        if (casaEstaSendoAtacada(linha, coluna - 1, cor)) return false;
+        if (casaEstaSendoAtacada(linha, coluna - 2, cor)) return false;
+
+        return true;
+      }
+
+      //peças
+      function configurarPeao(peao) {
+        peao.addEventListener("click", function (evento) {
+          if (jogoAcabou) return;
+          if (peao.dataset.cor !== turno) {
+            if (
+              pecaSelecionada &&
+              peao.parentElement.classList.contains("capturaPossivel")
+            ) {
+              return;
+            }
+
+            evento.stopPropagation();
+            return;
+          }
+
+          evento.stopPropagation();
+          if (pecaSelecionada === peao) {
+            peao.classList.remove("selecionada");
+            pecaSelecionada = null;
+            limparMovimentos();
+            atualizarAvisoDeXeque();
+            return;
+          }
+
+          if (pecaSelecionada) {
+            pecaSelecionada.classList.remove("selecionada");
+          }
+
+          limparMovimentos();
+          atualizarAvisoDeXeque();
+
+          pecaSelecionada = peao;
+          peao.classList.add("selecionada");
+
+          const casaAtual = peao.parentElement;
+          const linha = Number(casaAtual.dataset.linha);
+          const coluna = Number(casaAtual.dataset.coluna);
+
+          let linha1;
+          let linha2;
+
+          if (peao.dataset.cor === "branca") {
+            linha1 = linha - 1;
+            linha2 = linha - 2;
+          } else {
+            linha1 = linha + 1;
+            linha2 = linha + 2;
+          }
+
+          const destino1 = document.querySelector(
+            '[data-linha="' + linha1 + '"][data-coluna="' + coluna + '"]',
+          );
+
+          if (destino1 && destino1.children.length === 0) {
+            destino1.classList.add("movimentoPossivel");
+          }
+
+          if (
+            peao.dataset.moveu === "nao" &&
+            destino1 &&
+            destino1.children.length === 0
+          ) {
+            const destino2 = document.querySelector(
+              '[data-linha="' + linha2 + '"][data-coluna="' + coluna + '"]',
+            );
+
+            if (destino2 && destino2.children.length === 0) {
+              destino2.classList.add("movimentoPossivel");
+            }
+          }
+
+          const direcao = peao.dataset.cor === "branca" ? -1 : 1;
+
+          const diagonalEsquerda = document.querySelector(
+            '[data-linha="' +
+              (linha + direcao) +
+              '"][data-coluna="' +
+              (coluna - 1) +
+              '"]',
+          );
+
+          const diagonalDireita = document.querySelector(
+            '[data-linha="' +
+              (linha + direcao) +
+              '"][data-coluna="' +
+              (coluna + 1) +
+              '"]',
+          );
+
+          if (
+            diagonalEsquerda &&
+            diagonalEsquerda.children.length > 0 &&
+            diagonalEsquerda.children[0].dataset.cor !== peao.dataset.cor
+          ) {
+            diagonalEsquerda.classList.add("capturaPossivel");
+          }
+
+          if (
+            diagonalDireita &&
+            diagonalDireita.children.length > 0 &&
+            diagonalDireita.children[0].dataset.cor !== peao.dataset.cor
+          ) {
+            diagonalDireita.classList.add("capturaPossivel");
+          }
+          marcarEnPassant(peao, linha, coluna);
+        });
+      }
+
+      function configurarCavalo(cavalo) {
+        cavalo.addEventListener("click", function (evento) {
+          if (jogoAcabou) return;
+          if (cavalo.dataset.cor !== turno) {
+            if (
+              pecaSelecionada &&
+              cavalo.parentElement.classList.contains("capturaPossivel")
+            ) {
+              return;
+            }
+
+            evento.stopPropagation();
+            return;
+          }
+          evento.stopPropagation();
+
+          limparMovimentos();
+          atualizarAvisoDeXeque();
+
+          if (cavalo === pecaSelecionada) {
+            cavalo.classList.remove("selecionada");
+            pecaSelecionada = null;
+            return;
+          }
+
+          pecaSelecionada = cavalo;
+          cavalo.classList.add("selecionada");
+
+          const casa = cavalo.parentElement;
+          const linha = parseInt(casa.dataset.linha);
+          const coluna = parseInt(casa.dataset.coluna);
+
+          const movimentos = [
+            [2, 1],
+            [2, -1],
+            [-2, 1],
+            [-2, -1],
+            [1, 2],
+            [1, -2],
+            [-1, 2],
+            [-1, -2],
+          ];
+
+          movimentos.forEach(([dl, dc]) => {
+            const novaLinha = linha + dl;
+            const novaColuna = coluna + dc;
+
+            const destino = document.querySelector(
+              `[data-linha="${novaLinha}"][data-coluna="${novaColuna}"]`,
+            );
+
+            if (!destino) return;
+
+            if (destino.children.length === 0) {
+              destino.classList.add("movimentoPossivel");
+            } else {
+              const pecaDestino = destino.children[0];
+
+              if (pecaDestino.dataset.cor !== cavalo.dataset.cor) {
+                destino.classList.add("capturaPossivel");
+              }
+            }
+          });
+        });
+      }
+
+      function configurarTorre(torre) {
+        torre.addEventListener("click", function (evento) {
+          if (jogoAcabou) return;
+          if (torre.dataset.cor !== turno) {
+            if (
+              pecaSelecionada &&
+              torre.parentElement.classList.contains("capturaPossivel")
+            ) {
+              return;
+            }
+
+            evento.stopPropagation();
+            return;
+          }
+          evento.stopPropagation();
+
+          limparMovimentos();
+          atualizarAvisoDeXeque();
+
+          if (torre === pecaSelecionada) {
+            torre.classList.remove("selecionada");
+            pecaSelecionada = null;
+            return;
+          }
+
+          if (pecaSelecionada) {
+            pecaSelecionada.classList.remove("selecionada");
+          }
+
+          pecaSelecionada = torre;
+          torre.classList.add("selecionada");
+
+          const casa = torre.parentElement;
+          const linha = parseInt(casa.dataset.linha);
+          const coluna = parseInt(casa.dataset.coluna);
+
+          const direcoes = [
+            [-1, 0], // cima
+            [1, 0], // baixo
+            [0, -1], // esquerda
+            [0, 1], // direita
+          ];
+
+          direcoes.forEach(([dl, dc]) => {
+            let novaLinha = linha + dl;
+            let novaColuna = coluna + dc;
+
+            while (true) {
+              const destino = document.querySelector(
+                `[data-linha="${novaLinha}"][data-coluna="${novaColuna}"]`,
+              );
+
+              if (!destino) break;
+
+              if (destino.children.length === 0) {
+                destino.classList.add("movimentoPossivel");
+              } else {
+                const pecaDestino = destino.children[0];
+
+                if (pecaDestino.dataset.cor !== torre.dataset.cor) {
+                  destino.classList.add("capturaPossivel");
+                }
+
+                break;
+              }
+
+              novaLinha += dl;
+              novaColuna += dc;
+            }
+          });
+        });
+      }
+
+      function configurarBispo(bispo) {
+        bispo.addEventListener("click", function (evento) {
+          if (jogoAcabou) return;
+          if (bispo.dataset.cor !== turno) {
+            if (
+              pecaSelecionada &&
+              bispo.parentElement.classList.contains("capturaPossivel")
+            ) {
+              return;
+            }
+
+            evento.stopPropagation();
+            return;
+          }
+          evento.stopPropagation();
+
+          limparMovimentos();
+          atualizarAvisoDeXeque();
+
+          if (bispo === pecaSelecionada) {
+            bispo.classList.remove("selecionada");
+            pecaSelecionada = null;
+            return;
+          }
+
+          if (pecaSelecionada) {
+            pecaSelecionada.classList.remove("selecionada");
+          }
+
+          pecaSelecionada = bispo;
+          bispo.classList.add("selecionada");
+
+          const casa = bispo.parentElement;
+          const linha = parseInt(casa.dataset.linha);
+          const coluna = parseInt(casa.dataset.coluna);
+
+          const direcoes = [
+            [-1, -1],
+            [-1, 1],
+            [1, -1],
+            [1, 1],
+          ];
+
+          direcoes.forEach(([dl, dc]) => {
+            let novaLinha = linha + dl;
+            let novaColuna = coluna + dc;
+
+            while (true) {
+              const destino = document.querySelector(
+                `[data-linha="${novaLinha}"][data-coluna="${novaColuna}"]`,
+              );
+
+              if (!destino) break;
+
+              if (destino.children.length === 0) {
+                destino.classList.add("movimentoPossivel");
+              } else {
+                const pecaDestino = destino.children[0];
+
+                if (pecaDestino.dataset.cor !== bispo.dataset.cor) {
+                  destino.classList.add("capturaPossivel");
+                }
+
+                break;
+              }
+
+              novaLinha += dl;
+              novaColuna += dc;
+            }
+          });
+        });
+      }
+
+      function configurarRainha(rainha) {
+        rainha.addEventListener("click", function (evento) {
+          if (jogoAcabou) return;
+          if (rainha.dataset.cor !== turno) {
+            if (
+              pecaSelecionada &&
+              rainha.parentElement.classList.contains("capturaPossivel")
+            ) {
+              return;
+            }
+
+            evento.stopPropagation();
+            return;
+          }
+          evento.stopPropagation();
+
+          limparMovimentos();
+          atualizarAvisoDeXeque();
+
+          if (rainha === pecaSelecionada) {
+            rainha.classList.remove("selecionada");
+            pecaSelecionada = null;
+            return;
+          }
+
+          if (pecaSelecionada) {
+            pecaSelecionada.classList.remove("selecionada");
+          }
+
+          pecaSelecionada = rainha;
+          rainha.classList.add("selecionada");
+
+          const casa = rainha.parentElement;
+          const linha = parseInt(casa.dataset.linha);
+          const coluna = parseInt(casa.dataset.coluna);
+
+          const direcoes = [
+            [-1, 0],
+            [1, 0],
+            [0, -1],
+            [0, 1], // torre
+            [-1, -1],
+            [-1, 1],
+            [1, -1],
+            [1, 1], // bispo
+          ];
+
+          direcoes.forEach(([dl, dc]) => {
+            let novaLinha = linha + dl;
+            let novaColuna = coluna + dc;
+
+            while (true) {
+              const destino = document.querySelector(
+                `[data-linha="${novaLinha}"][data-coluna="${novaColuna}"]`,
+              );
+
+              if (!destino) break;
+
+              if (destino.children.length === 0) {
+                destino.classList.add("movimentoPossivel");
+              } else {
+                const pecaDestino = destino.children[0];
+
+                if (pecaDestino.dataset.cor !== rainha.dataset.cor) {
+                  destino.classList.add("capturaPossivel");
+                }
+
+                break;
+              }
+
+              novaLinha += dl;
+              novaColuna += dc;
+            }
+          });
+        });
+      }
+
+      function configurarRei(rei) {
+        rei.addEventListener("click", function (evento) {
+          if (jogoAcabou) return;
+          if (rei.dataset.cor !== turno) {
+            if (
+              pecaSelecionada &&
+              rei.parentElement.classList.contains("capturaPossivel")
+            ) {
+              return;
+            }
+
+            evento.stopPropagation();
+            return;
+          }
+          evento.stopPropagation();
+
+          limparMovimentos();
+          atualizarAvisoDeXeque();
+
+          if (rei === pecaSelecionada) {
+            rei.classList.remove("selecionada");
+            pecaSelecionada = null;
+            return;
+          }
+
+          if (pecaSelecionada) {
+            pecaSelecionada.classList.remove("selecionada");
+          }
+
+          pecaSelecionada = rei;
+          rei.classList.add("selecionada");
+
+          const casa = rei.parentElement;
+          const linha = parseInt(casa.dataset.linha);
+          const coluna = parseInt(casa.dataset.coluna);
+
+          const direcoes = [
+            [-1, 0],
+            [1, 0],
+            [0, -1],
+            [0, 1],
+            [-1, -1],
+            [-1, 1],
+            [1, -1],
+            [1, 1],
+          ];
+
+          direcoes.forEach(([dl, dc]) => {
+            const novaLinha = linha + dl;
+            const novaColuna = coluna + dc;
+
+            const destino = document.querySelector(
+              `[data-linha="${novaLinha}"][data-coluna="${novaColuna}"]`,
+            );
+
+            if (!destino) return;
+
+            if (destino.children.length === 0) {
+              destino.classList.add("movimentoPossivel");
+            } else {
+              const pecaDestino = destino.children[0];
+
+              if (pecaDestino.dataset.cor !== rei.dataset.cor) {
+                destino.classList.add("capturaPossivel");
+              }
+            }
+          });
+          if (podeFazerRoquePequeno(rei)) {
+            const casaRoquePequeno = document.querySelector(
+              `[data-linha="${linha}"][data-coluna="${coluna + 2}"]`,
+            );
+
+            if (casaRoquePequeno) {
+              casaRoquePequeno.classList.add("movimentoPossivel");
+            }
+          }
+
+          if (podeFazerRoqueGrande(rei)) {
+            const casaRoqueGrande = document.querySelector(
+              `[data-linha="${linha}"][data-coluna="${coluna - 2}"]`,
+            );
+
+            if (casaRoqueGrande) {
+              casaRoqueGrande.classList.add("movimentoPossivel");
+            }
+          }
+        });
+      }
+
+      function caminhoLivre(
+        linhaOrigem,
+        colunaOrigem,
+        linhaDestino,
+        colunaDestino,
+      ) {
+        let passoLinha = 0;
+        let passoColuna = 0;
+
+        if (linhaDestino > linhaOrigem) passoLinha = 1;
+        if (linhaDestino < linhaOrigem) passoLinha = -1;
+
+        if (colunaDestino > colunaOrigem) passoColuna = 1;
+        if (colunaDestino < colunaOrigem) passoColuna = -1;
+
+        let linhaAtual = linhaOrigem + passoLinha;
+        let colunaAtual = colunaOrigem + passoColuna;
+
+        while (linhaAtual !== linhaDestino || colunaAtual !== colunaDestino) {
+          const casa = document.querySelector(
+            `[data-linha="${linhaAtual}"][data-coluna="${colunaAtual}"]`,
+          );
+
+          if (casa && casa.children.length > 0) {
+            return false;
+          }
+
+          linhaAtual += passoLinha;
+          colunaAtual += passoColuna;
+        }
+
+        return true;
+      }
+      //cheque
+
+      function atualizarAvisoDeXeque() {
+        limparDestaquesDeXeque();
+
+        const rei = encontrarRei(turno);
+
+        if (!rei) return;
+
+        const pos = getPosicao(rei);
+        const pecaAtacante = encontrarPecaQueAtaca(
+          pos.linha,
+          pos.coluna,
+          turno,
+        );
+
+        if (pecaAtacante) {
+          const casaDoRei = rei.parentElement;
+          const casaDaPecaAtacante = pecaAtacante.parentElement;
+
+          casaDoRei.classList.add("casaReiEmXeque");
+          casaDaPecaAtacante.classList.add("casaPecaDandoXeque");
+        }
+      }
+      function encontrarRei(cor) {
+        const pecas = document.querySelectorAll(".peca");
+
+        for (let peca of pecas) {
+          if (
+            peca.dataset.cor === cor &&
+            peca.classList.contains(
+              "rei" + (cor === "branca" ? "Branco" : "Preto"),
+            )
+          ) {
+            return peca;
+          }
+        }
+
+        return null;
+      }
+
+      function getPosicao(peca) {
+        const casa = peca.parentElement;
+
+        return {
+          linha: parseInt(casa.dataset.linha),
+          coluna: parseInt(casa.dataset.coluna),
+        };
+      }
+
+      function casaEstaSendoAtacada(linha, coluna, corDoRei) {
+        const pecas = document.querySelectorAll(".peca");
+
+        for (let peca of pecas) {
+          if (peca.dataset.cor === corDoRei) continue;
+
+          const casa = peca.parentElement;
+          const l = parseInt(casa.dataset.linha);
+          const c = parseInt(casa.dataset.coluna);
+
+          const dl = linha - l;
+          const dc = coluna - c;
+
+          // PEÃO
+          if (
+            peca.classList.contains("peaoBranco") ||
+            peca.classList.contains("peaoPreto")
+          ) {
+            const direcao = peca.dataset.cor === "branca" ? -1 : 1;
+
+            if (dl === direcao && Math.abs(dc) === 1) {
+              return true;
+            }
+          }
+
+          // CAVALO
+          if (
+            peca.classList.contains("cavaloBranco") ||
+            peca.classList.contains("cavaloPreto")
+          ) {
+            if (
+              (Math.abs(dl) === 2 && Math.abs(dc) === 1) ||
+              (Math.abs(dl) === 1 && Math.abs(dc) === 2)
+            ) {
+              return true;
+            }
+          }
+
+          // REI
+          if (
+            peca.classList.contains("reiBranco") ||
+            peca.classList.contains("reiPreto")
+          ) {
+            if (Math.abs(dl) <= 1 && Math.abs(dc) <= 1) {
+              return true;
+            }
+          }
+
+          // TORRE / RAINHA (linhas)
+          if (
+            peca.classList.contains("torreBranca") ||
+            peca.classList.contains("torrePreta") ||
+            peca.classList.contains("rainhaBranca") ||
+            peca.classList.contains("rainhaPreta")
+          ) {
+            if ((dl === 0 || dc === 0) && caminhoLivre(l, c, linha, coluna)) {
+              return true;
+            }
+          }
+
+          // BISPO / RAINHA (diagonais)
+          if (
+            peca.classList.contains("bispoBranco") ||
+            peca.classList.contains("bispoPreto") ||
+            peca.classList.contains("rainhaBranca") ||
+            peca.classList.contains("rainhaPreta")
+          ) {
+            if (
+              Math.abs(dl) === Math.abs(dc) &&
+              caminhoLivre(l, c, linha, coluna)
+            ) {
+              return true;
+            }
+          }
+        }
+
+        return false;
+      }
+      function verificarXeque() {
+        const rei = encontrarRei(turno);
+        if (!rei) return;
+
+        const pos = getPosicao(rei);
+        const pecaAtacante = encontrarPecaQueAtaca(
+          pos.linha,
+          pos.coluna,
+          turno,
+        );
+
+        atualizarAvisoDeXeque();
+
+        if (pecaAtacante) {
+          mostrarMensagem("XEQUE!");
+        } else {
+          limparMensagem();
+        }
+      }
+      function verificarXequeMate(cor) {
+        const rei = encontrarRei(cor);
+        const pos = getPosicao(rei);
+
+        if (!casaEstaSendoAtacada(pos.linha, pos.coluna, cor)) {
+          return false;
+        }
+
+        const pecaSelecionadaAntes = pecaSelecionada;
+        const pecas = document.querySelectorAll(`.peca[data-cor="${cor}"]`);
+
+        for (let peca of pecas) {
+          limparMovimentos();
+          pecaSelecionada = null;
+
+          marcarMovimentosDaPeca(peca);
+
+          const casas = document.querySelectorAll(
+            ".movimentoPossivel, .capturaPossivel",
+          );
+
+          for (let casa of casas) {
+            if (!movimentoDeixaReiEmXeque(peca, casa)) {
+              limparMovimentos();
+              pecaSelecionada = pecaSelecionadaAntes;
+              return false;
+            }
+          }
+        }
+
+        limparMovimentos();
+        pecaSelecionada = pecaSelecionadaAntes;
+        return true;
+      }
+
+      // empates
+      function materialInsuficiente() {
+        const pecas = document.querySelectorAll(".peca");
+
+        const pecasBrancas = [];
+        const pecasPretas = [];
+
+        pecas.forEach((p) => {
+          if (p.dataset.cor === "branca") {
+            pecasBrancas.push(p);
+          } else {
+            pecasPretas.push(p);
+          }
+        });
+
+        function apenasRei(lista) {
+          return lista.length === 1;
+        }
+
+        function reiEBispo(lista) {
+          return (
+            lista.length === 2 &&
+            lista.some(
+              (p) =>
+                p.classList.contains("bispoBranco") ||
+                p.classList.contains("bispoPreto"),
+            )
+          );
+        }
+
+        function reiECavalo(lista) {
+          return (
+            lista.length === 2 &&
+            lista.some(
+              (p) =>
+                p.classList.contains("cavaloBranco") ||
+                p.classList.contains("cavaloPreto"),
+            )
+          );
+        }
+
+        if (
+          (apenasRei(pecasBrancas) && apenasRei(pecasPretas)) ||
+          (reiEBispo(pecasBrancas) && apenasRei(pecasPretas)) ||
+          (reiEBispo(pecasPretas) && apenasRei(pecasBrancas)) ||
+          (reiECavalo(pecasBrancas) && apenasRei(pecasPretas)) ||
+          (reiECavalo(pecasPretas) && apenasRei(pecasBrancas))
+        ) {
+          return true;
+        }
+
+        return false;
+      }
+
+      function gerarPosicao() {
+        let pos = "";
+
+        for (let linha = 0; linha < 8; linha++) {
+          for (let coluna = 0; coluna < 8; coluna++) {
+            const casa = document.querySelector(
+              `[data-linha="${linha}"][data-coluna="${coluna}"]`,
+            );
+
+            if (casa.children.length === 0) {
+              pos += ".";
+            } else {
+              const p = casa.children[0];
+
+              if (p.classList.contains("peaoBranco")) pos += "P";
+              else if (p.classList.contains("peaoPreto")) pos += "p";
+              else if (p.classList.contains("torreBranca")) pos += "R";
+              else if (p.classList.contains("torrePreta")) pos += "r";
+              else if (p.classList.contains("cavaloBranco")) pos += "N";
+              else if (p.classList.contains("cavaloPreto")) pos += "n";
+              else if (p.classList.contains("bispoBranco")) pos += "B";
+              else if (p.classList.contains("bispoPreto")) pos += "b";
+              else if (p.classList.contains("rainhaBranca")) pos += "Q";
+              else if (p.classList.contains("rainhaPreta")) pos += "q";
+              else if (p.classList.contains("reiBranco")) pos += "K";
+              else if (p.classList.contains("reiPreto")) pos += "k";
+            }
+          }
+        }
+
+        return pos + turno;
+      }
+
+      function verificarAfogamento(cor) {
+        const rei = encontrarRei(cor);
+        const pos = getPosicao(rei);
+
+        if (casaEstaSendoAtacada(pos.linha, pos.coluna, cor)) {
+          return false;
+        }
+
+        const pecaSelecionadaAntes = pecaSelecionada;
+        const pecas = document.querySelectorAll(`.peca[data-cor="${cor}"]`);
+
+        for (let peca of pecas) {
+          limparMovimentos();
+          pecaSelecionada = null;
+
+          marcarMovimentosDaPeca(peca);
+
+          const casas = document.querySelectorAll(
+            ".movimentoPossivel, .capturaPossivel",
+          );
+
+          for (let casa of casas) {
+            if (!movimentoDeixaReiEmXeque(peca, casa)) {
+              limparMovimentos();
+              pecaSelecionada = pecaSelecionadaAntes;
+              return false;
+            }
+          }
+        }
+
+        limparMovimentos();
+        pecaSelecionada = pecaSelecionadaAntes;
+        return true;
+      }
+
+      function movimentoDeixaReiEmXeque(peca, destino) {
+        const origem = peca.parentElement;
+        let capturada = destino.children[0] || null;
+        let casaCapturadaEnPassant = null;
+
+        const linhaOrigem = parseInt(origem.dataset.linha);
+        const colunaOrigem = parseInt(origem.dataset.coluna);
+        const linhaDestino = parseInt(destino.dataset.linha);
+        const colunaDestino = parseInt(destino.dataset.coluna);
+
+        let torreDoRoque = null;
+        let origemTorre = null;
+        let destinoTorre = null;
+
+        const ehEnPassant =
+          destino.dataset.enPassant === "sim" &&
+          (peca.classList.contains("peaoBranco") ||
+            peca.classList.contains("peaoPreto"));
+
+        if (ehEnPassant) {
+          casaCapturadaEnPassant = getCasa(linhaOrigem, colunaDestino);
+          if (
+            casaCapturadaEnPassant &&
+            casaCapturadaEnPassant.children.length > 0
+          ) {
+            capturada = casaCapturadaEnPassant.children[0];
+          }
+        }
+
+        if (capturada) {
+          capturada.remove();
+        }
+
+        destino.appendChild(peca);
+        atualizarSpriteDaPeca(peca);
+
+        if (
+          (peca.classList.contains("reiBranco") ||
+            peca.classList.contains("reiPreto")) &&
+          linhaOrigem === linhaDestino &&
+          Math.abs(colunaDestino - colunaOrigem) === 2
+        ) {
+          if (colunaDestino > colunaOrigem) {
+            origemTorre = getCasa(linhaOrigem, 7);
+            destinoTorre = getCasa(linhaOrigem, colunaDestino - 1);
+          } else {
+            origemTorre = getCasa(linhaOrigem, 0);
+            destinoTorre = getCasa(linhaOrigem, colunaDestino + 1);
+          }
+
+          torreDoRoque = origemTorre.children[0];
+
+          if (torreDoRoque) {
+            destinoTorre.appendChild(torreDoRoque);
+            atualizarSpriteDaPeca(torreDoRoque);
+          }
+        }
+
+        const rei = encontrarRei(peca.dataset.cor);
+        const pos = getPosicao(rei);
+
+        const emXeque = casaEstaSendoAtacada(
+          pos.linha,
+          pos.coluna,
+          peca.dataset.cor,
+        );
+
+        origem.appendChild(peca);
+        atualizarSpriteDaPeca(peca);
+
+        if (torreDoRoque && origemTorre) {
+          origemTorre.appendChild(torreDoRoque);
+          atualizarSpriteDaPeca(torreDoRoque);
+        }
+
+        if (capturada) {
+          if (ehEnPassant && casaCapturadaEnPassant) {
+            casaCapturadaEnPassant.appendChild(capturada);
+          } else {
+            destino.appendChild(capturada);
+          }
+          atualizarSpriteDaPeca(capturada);
+        }
+
+        return emXeque;
+      }
+      function tipoDaPeca(peca) {
+        if (
+          peca.classList.contains("peaoBranco") ||
+          peca.classList.contains("peaoPreto")
+        ) {
+          return "peao";
+        }
+
+        if (
+          peca.classList.contains("cavaloBranco") ||
+          peca.classList.contains("cavaloPreto")
+        ) {
+          return "cavalo";
+        }
+
+        if (
+          peca.classList.contains("torreBranca") ||
+          peca.classList.contains("torrePreta")
+        ) {
+          return "torre";
+        }
+
+        if (
+          peca.classList.contains("bispoBranco") ||
+          peca.classList.contains("bispoPreto")
+        ) {
+          return "bispo";
+        }
+
+        if (
+          peca.classList.contains("rainhaBranca") ||
+          peca.classList.contains("rainhaPreta")
+        ) {
+          return "rainha";
+        }
+
+        if (
+          peca.classList.contains("reiBranco") ||
+          peca.classList.contains("reiPreto")
+        ) {
+          return "rei";
+        }
+
+        return null;
+      }
+
+      function marcarMovimentosDaPeca(peca) {
+        limparMovimentos();
+
+        const tipo = tipoDaPeca(peca);
+        const casaAtual = peca.parentElement;
+        const linha = parseInt(casaAtual.dataset.linha);
+        const coluna = parseInt(casaAtual.dataset.coluna);
+
+        if (tipo === "peao") {
+          let linha1;
+          let linha2;
+
+          if (peca.dataset.cor === "branca") {
+            linha1 = linha - 1;
+            linha2 = linha - 2;
+          } else {
+            linha1 = linha + 1;
+            linha2 = linha + 2;
+          }
+
+          const destino1 = document.querySelector(
+            `[data-linha="${linha1}"][data-coluna="${coluna}"]`,
+          );
+
+          if (destino1 && destino1.children.length === 0) {
+            destino1.classList.add("movimentoPossivel");
+          }
+
+          if (
+            peca.dataset.moveu === "nao" &&
+            destino1 &&
+            destino1.children.length === 0
+          ) {
+            const destino2 = document.querySelector(
+              `[data-linha="${linha2}"][data-coluna="${coluna}"]`,
+            );
+
+            if (destino2 && destino2.children.length === 0) {
+              destino2.classList.add("movimentoPossivel");
+            }
+          }
+
+          const direcao = peca.dataset.cor === "branca" ? -1 : 1;
+
+          const diagonalEsquerda = document.querySelector(
+            `[data-linha="${linha + direcao}"][data-coluna="${coluna - 1}"]`,
+          );
+
+          const diagonalDireita = document.querySelector(
+            `[data-linha="${linha + direcao}"][data-coluna="${coluna + 1}"]`,
+          );
+
+          if (
+            diagonalEsquerda &&
+            diagonalEsquerda.children.length > 0 &&
+            diagonalEsquerda.children[0].dataset.cor !== peca.dataset.cor
+          ) {
+            diagonalEsquerda.classList.add("capturaPossivel");
+          }
+
+          if (
+            diagonalDireita &&
+            diagonalDireita.children.length > 0 &&
+            diagonalDireita.children[0].dataset.cor !== peca.dataset.cor
+          ) {
+            diagonalDireita.classList.add("capturaPossivel");
+          }
+          marcarEnPassant(peca, linha, coluna);
+        }
+
+        if (tipo === "cavalo") {
+          const movimentos = [
+            [2, 1],
+            [2, -1],
+            [-2, 1],
+            [-2, -1],
+            [1, 2],
+            [1, -2],
+            [-1, 2],
+            [-1, -2],
+          ];
+
+          movimentos.forEach(([dl, dc]) => {
+            const destino = document.querySelector(
+              `[data-linha="${linha + dl}"][data-coluna="${coluna + dc}"]`,
+            );
+
+            if (!destino) return;
+
+            if (destino.children.length === 0) {
+              destino.classList.add("movimentoPossivel");
+            } else if (destino.children[0].dataset.cor !== peca.dataset.cor) {
+              destino.classList.add("capturaPossivel");
+            }
+          });
+        }
+
+        if (tipo === "torre" || tipo === "bispo" || tipo === "rainha") {
+          let direcoes = [];
+
+          if (tipo === "torre") {
+            direcoes = [
+              [-1, 0],
+              [1, 0],
+              [0, -1],
+              [0, 1],
+            ];
+          }
+
+          if (tipo === "bispo") {
+            direcoes = [
+              [-1, -1],
+              [-1, 1],
+              [1, -1],
+              [1, 1],
+            ];
+          }
+
+          if (tipo === "rainha") {
+            direcoes = [
+              [-1, 0],
+              [1, 0],
+              [0, -1],
+              [0, 1],
+              [-1, -1],
+              [-1, 1],
+              [1, -1],
+              [1, 1],
+            ];
+          }
+
+          direcoes.forEach(([dl, dc]) => {
+            let novaLinha = linha + dl;
+            let novaColuna = coluna + dc;
+
+            while (true) {
+              const destino = document.querySelector(
+                `[data-linha="${novaLinha}"][data-coluna="${novaColuna}"]`,
+              );
+
+              if (!destino) break;
+
+              if (destino.children.length === 0) {
+                destino.classList.add("movimentoPossivel");
+              } else {
+                if (destino.children[0].dataset.cor !== peca.dataset.cor) {
+                  destino.classList.add("capturaPossivel");
+                }
+                break;
+              }
+
+              novaLinha += dl;
+              novaColuna += dc;
+            }
+          });
+        }
+
+        if (tipo === "rei") {
+          const direcoes = [
+            [-1, 0],
+            [1, 0],
+            [0, -1],
+            [0, 1],
+            [-1, -1],
+            [-1, 1],
+            [1, -1],
+            [1, 1],
+          ];
+
+          direcoes.forEach(([dl, dc]) => {
+            const destino = document.querySelector(
+              `[data-linha="${linha + dl}"][data-coluna="${coluna + dc}"]`,
+            );
+
+            if (!destino) return;
+
+            if (destino.children.length === 0) {
+              destino.classList.add("movimentoPossivel");
+            } else if (destino.children[0].dataset.cor !== peca.dataset.cor) {
+              destino.classList.add("capturaPossivel");
+            }
+          });
+        }
+      }
+
+      //loop nas linhas do tabuleiro, começa em zero e termina em 7 formando 8 linhas
+      for (let linha = 0; linha < 8; linha++) {
+        //loop nas colunas dentro de cada linha do tabuleiro, formando um tabuleiro 8x8
+        for (let coluna = 0; coluna < 8; coluna++) {
+          //Cria uma nova div, que sera cada casa do tabuleiro
+          const casa = document.createElement("div");
+          casa.dataset.linha = linha;
+          casa.dataset.coluna = coluna;
+          const letras = "abcdefgh";
+          casa.dataset.casa = letras[coluna] + (8 - linha);
+          casa.dataset.letra = letras[coluna];
+          casa.dataset.numero = 8 - linha;
+          casa.addEventListener("click", function () {
+            if (jogoAcabou) return;
+            if (
+              pecaSelecionada &&
+              (casa.classList.contains("movimentoPossivel") ||
+                casa.classList.contains("capturaPossivel"))
+            ) {
+              const casaOrigem = pecaSelecionada.parentElement;
+              const linhaOrigem = parseInt(casaOrigem.dataset.linha);
+              const colunaOrigem = parseInt(casaOrigem.dataset.coluna);
+              const colunaDestino = parseInt(casa.dataset.coluna);
+              const tinhaPecaNaCasa = casa.children.length > 0;
+              const origemTexto = casaOrigem.dataset.casa;
+              const destinoTexto = casa.dataset.casa;
+
+              if (movimentoDeixaReiEmXeque(pecaSelecionada, casa)) {
+                mostrarMensagem("Seu Rei está em Xeque!");
+                return;
+              }
+              const ehEnPassant =
+                casa.dataset.enPassant === "sim" &&
+                (pecaSelecionada.classList.contains("peaoBranco") ||
+                  pecaSelecionada.classList.contains("peaoPreto"));
+
+              if (ehEnPassant) {
+                const casaPeaoCapturado = getCasa(linhaOrigem, colunaDestino);
+                if (
+                  casaPeaoCapturado &&
+                  casaPeaoCapturado.children.length > 0
+                ) {
+                  const capturada = casaPeaoCapturado.children[0];
+                  capturada.classList.add("capturada");
+
+                  if (capturada.dataset.cor === "preta") {
+                    document
+                      .getElementById("capturadasPretas")
+                      .appendChild(capturada);
+                  } else {
+                    document
+                      .getElementById("capturadasBrancas")
+                      .appendChild(capturada);
+                  }
+                }
+              } else if (casa.children.length > 0) {
+                const capturada = casa.children[0];
+                capturada.classList.add("capturada");
+
+                if (capturada.dataset.cor === "preta") {
+                  document
+                    .getElementById("capturadasPretas")
+                    .appendChild(capturada);
+                } else {
+                  document
+                    .getElementById("capturadasBrancas")
+                    .appendChild(capturada);
+                }
+              }
+
+              pecaSelecionada.classList.remove("selecionada");
+
+              casa.appendChild(pecaSelecionada);
+              atualizarSpriteDaPeca(pecaSelecionada);
+
+              const pos = gerarPosicao();
+
+              historicoPosicoes[pos] = (historicoPosicoes[pos] || 0) + 1;
+              const repetiuPosicao = historicoPosicoes[pos] >= 3;
+
+              const movimentoFoiPeao =
+                pecaSelecionada.classList.contains("peaoBranco") ||
+                pecaSelecionada.classList.contains("peaoPreto");
+
+              const houveCaptura =
+                tinhaPecaNaCasa || casa.dataset.enPassant === "sim";
+              registrarJogada(
+                pecaSelecionada,
+                origemTexto,
+                destinoTexto,
+                houveCaptura,
+              );
+
+              if (movimentoFoiPeao || houveCaptura) {
+                contador50 = 0;
+              } else {
+                contador50++;
+              }
+              const linhaDestino = parseInt(casa.dataset.linha);
+              const colunaDestinoFinal = parseInt(casa.dataset.coluna);
+
+              const foiDuploPassoDePeao =
+                (pecaSelecionada.classList.contains("peaoBranco") ||
+                  pecaSelecionada.classList.contains("peaoPreto")) &&
+                Math.abs(linhaDestino - linhaOrigem) === 2;
+
+              if (foiDuploPassoDePeao) {
+                ultimoDuploPasso = {
+                  peao: pecaSelecionada,
+                  linha: linhaDestino,
+                  coluna: colunaDestino,
+                  cor: pecaSelecionada.dataset.cor,
+                };
+              } else {
+                ultimoDuploPasso = null;
+              }
+
+              if (
+                pecaSelecionada.classList.contains("peaoBranco") &&
+                linhaDestino === 0
+              ) {
+                abrirMenuPromocao(pecaSelecionada, casa);
+                return;
+              }
+
+              if (
+                pecaSelecionada.classList.contains("peaoPreto") &&
+                linhaDestino === 7
+              ) {
+                abrirMenuPromocao(pecaSelecionada, casa);
+                return;
+              }
+
+              if (
+                (pecaSelecionada.classList.contains("reiBranco") ||
+                  pecaSelecionada.classList.contains("reiPreto")) &&
+                Math.abs(colunaDestino - colunaOrigem) === 2
+              ) {
+                if (colunaDestino > colunaOrigem) {
+                  // roque pequeno
+                  const casaTorre = getCasa(linhaOrigem, 7);
+                  const novaCasaTorre = getCasa(linhaOrigem, colunaDestino - 1);
+
+                  const torre = casaTorre.children[0];
+                  if (torre) {
+                    novaCasaTorre.appendChild(torre);
+                    torre.dataset.moveu = "sim";
+                    atualizarSpriteDaPeca(torre);
+                  }
+                } else {
+                  // roque grande
+                  const casaTorre = getCasa(linhaOrigem, 0);
+                  const novaCasaTorre = getCasa(linhaOrigem, colunaDestino + 1);
+
+                  const torre = casaTorre.children[0];
+                  if (torre) {
+                    novaCasaTorre.appendChild(torre);
+                    torre.dataset.moveu = "sim";
+                    atualizarSpriteDaPeca(torre);
+                  }
+                }
+              }
+
+              pecaSelecionada.dataset.moveu = "sim";
+
+              if (turno === "branca") {
+                turno = "preta";
+              } else {
+                turno = "branca";
+              }
+
+              atualizarVez();
+
+              if (verificarXequeMate(turno)) {
+                verificarXeque();
+                mostrarFimDeJogo("XEQUE-MATE!");
+                jogoAcabou = true;
+              } else if (verificarAfogamento(turno)) {
+                limparDestaquesDeXeque();
+                mostrarFimDeJogo("EMPATE POR AFOGAMENTO!");
+                jogoAcabou = true;
+              } else if (materialInsuficiente()) {
+                limparDestaquesDeXeque();
+                mostrarFimDeJogo("EMPATE POR MATERIAL INSUFICIENTE!");
+                jogoAcabou = true;
+              } else if (contador50 >= 100) {
+                limparDestaquesDeXeque();
+                mostrarFimDeJogo("EMPATE PELA REGRA DOS 50 LANCES!");
+                jogoAcabou = true;
+              } else if (repetiuPosicao) {
+                limparDestaquesDeXeque();
+                mostrarFimDeJogo("EMPATE POR REPETIÇÃO!");
+                jogoAcabou = true;
+              } else {
+                verificarXeque();
+              }
+
+              pecaSelecionada = null;
+              limparMovimentos();
+            } else if (pecaSelecionada) {
+              pecaSelecionada.classList.remove("selecionada");
+
+              pecaSelecionada = null;
+
+              limparMovimentos();
+            }
+          });
+          //verifica se o valor é par, se for par a linha será branca, se não for, será preta.
+          if ((linha + coluna) % 2 == 0) {
+            //casa branca
+            casa.classList.add("casaBranca");
+          } else {
+            //casa preta
+            casa.classList.add("casaPreta");
+          }
+          //Coloca a casa dentro do tabuleiro.
+          tabuleiro.appendChild(casa);
+        }
+      }
+      for (let coluna = 0; coluna < 8; coluna++) {
+        const peao = document.createElement("div");
+
+        peao.classList.add("peca");
+        peao.classList.add("peaoBranco");
+
+        peao.dataset.cor = "branca";
+        peao.dataset.moveu = "nao";
+
+        const casa = document.querySelector(
+          '[data-linha="6"][data-coluna="' + coluna + '"]',
+        );
+
+        casa.appendChild(peao);
+        atualizarSpriteDaPeca(peao);
+        configurarPeao(peao);
+      }
+      for (let coluna = 0; coluna < 8; coluna++) {
+        const peao = document.createElement("div");
+
+        peao.classList.add("peca");
+        peao.classList.add("peaoPreto");
+
+        peao.dataset.cor = "preta";
+        peao.dataset.moveu = "nao";
+
+        const casa = document.querySelector(
+          '[data-linha="1"][data-coluna="' + coluna + '"]',
+        );
+
+        casa.appendChild(peao);
+        atualizarSpriteDaPeca(peao);
+        configurarPeao(peao);
+      }
+
+      const posicoesCavalosBrancos = [1, 6];
+
+      posicoesCavalosBrancos.forEach((coluna) => {
+        const cavalo = document.createElement("div");
+
+        cavalo.classList.add("peca");
+        cavalo.classList.add("cavaloBranco");
+        cavalo.dataset.cor = "branca";
+
+        if (coluna === 1) {
+          cavalo.classList.add("cavaloVirado");
+        }
+
+        configurarCavalo(cavalo);
+
+        const casa = document.querySelector(
+          `[data-linha="7"][data-coluna="${coluna}"]`,
+        );
+
+        casa.appendChild(cavalo);
+        atualizarSpriteDaPeca(cavalo);
+      });
+      const posicoesCavalosPretos = [1, 6];
+
+      posicoesCavalosPretos.forEach((coluna) => {
+        const cavalo = document.createElement("div");
+
+        cavalo.classList.add("peca");
+        cavalo.classList.add("cavaloPreto");
+        cavalo.dataset.cor = "preta";
+
+        if (coluna === 1) {
+          cavalo.classList.add("cavaloVirado");
+        }
+
+        configurarCavalo(cavalo);
+
+        const casa = document.querySelector(
+          `[data-linha="0"][data-coluna="${coluna}"]`,
+        );
+
+        casa.appendChild(cavalo);
+        atualizarSpriteDaPeca(cavalo);
+      });
+
+      const posicoesTorresBrancas = [0, 7];
+
+      posicoesTorresBrancas.forEach((coluna) => {
+        const torre = document.createElement("div");
+        torre.dataset.moveu = "nao";
+        torre.classList.add("peca");
+        torre.classList.add("torreBranca");
+        torre.dataset.cor = "branca";
+
+        configurarTorre(torre);
+
+        const casa = document.querySelector(
+          `[data-linha="7"][data-coluna="${coluna}"]`,
+        );
+
+        casa.appendChild(torre);
+        atualizarSpriteDaPeca(torre);
+      });
+
+      const posicoesPretas = [0, 7];
+
+      posicoesPretas.forEach((coluna) => {
+        const torre = document.createElement("div");
+        torre.dataset.moveu = "nao";
+        torre.classList.add("peca");
+        torre.classList.add("torrePreta");
+        torre.dataset.cor = "preta";
+
+        configurarTorre(torre);
+
+        const casa = document.querySelector(
+          `[data-linha="0"][data-coluna="${coluna}"]`,
+        );
+
+        casa.appendChild(torre);
+        atualizarSpriteDaPeca(torre);
+      });
+
+      const posicoesBisposBrancos = [2, 5];
+
+      posicoesBisposBrancos.forEach((coluna) => {
+        const bispo = document.createElement("div");
+
+        bispo.classList.add("peca");
+        bispo.classList.add("bispoBranco");
+        bispo.dataset.cor = "branca";
+
+        configurarBispo(bispo);
+
+        const casa = document.querySelector(
+          `[data-linha="7"][data-coluna="${coluna}"]`,
+        );
+
+        casa.appendChild(bispo);
+        atualizarSpriteDaPeca(bispo);
+      });
+
+      const posicoesBisposPretos = [2, 5];
+
+      posicoesBisposPretos.forEach((coluna) => {
+        const bispo = document.createElement("div");
+
+        bispo.classList.add("peca");
+        bispo.classList.add("bispoPreto");
+        bispo.dataset.cor = "preta";
+
+        configurarBispo(bispo);
+
+        const casa = document.querySelector(
+          `[data-linha="0"][data-coluna="${coluna}"]`,
+        );
+
+        casa.appendChild(bispo);
+        atualizarSpriteDaPeca(bispo);
+      });
+
+      const rainhaBranca = document.createElement("div");
+
+      rainhaBranca.classList.add("peca");
+      rainhaBranca.classList.add("rainhaBranca");
+      rainhaBranca.dataset.cor = "branca";
+
+      configurarRainha(rainhaBranca);
+
+      const casaRainhaBranca = document.querySelector(
+        '[data-linha="7"][data-coluna="3"]',
+      );
+      casaRainhaBranca.appendChild(rainhaBranca);
+      atualizarSpriteDaPeca(rainhaBranca);
+      const rainhaPreta = document.createElement("div");
+
+      rainhaPreta.classList.add("peca");
+      rainhaPreta.classList.add("rainhaPreta");
+      rainhaPreta.dataset.cor = "preta";
+
+      configurarRainha(rainhaPreta);
+
+      const casaRainhaPreta = document.querySelector(
+        '[data-linha="0"][data-coluna="3"]',
+      );
+      casaRainhaPreta.appendChild(rainhaPreta);
+      atualizarSpriteDaPeca(rainhaPreta);
+
+      const reiBranco = document.createElement("div");
+
+      reiBranco.classList.add("peca");
+      reiBranco.classList.add("reiBranco");
+      reiBranco.dataset.cor = "branca";
+      reiBranco.dataset.moveu = "nao";
+
+      configurarRei(reiBranco);
+
+      const casaReiBranco = document.querySelector(
+        '[data-linha="7"][data-coluna="4"]',
+      );
+      casaReiBranco.appendChild(reiBranco);
+      atualizarSpriteDaPeca(reiBranco);
+
+      const reiPreto = document.createElement("div");
+
+      reiPreto.classList.add("peca");
+      reiPreto.classList.add("reiPreto");
+      reiPreto.dataset.cor = "preta";
+      reiPreto.dataset.moveu = "nao";
+
+      configurarRei(reiPreto);
+
+      const casaReiPreto = document.querySelector(
+        '[data-linha="0"][data-coluna="4"]',
+      );
+      casaReiPreto.appendChild(reiPreto);
+      atualizarSpriteDaPeca(reiPreto);
+    </script>
+  </body>
+</html>
