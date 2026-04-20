@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!--grupo de caracteres-->
+
+    <link rel="stylesheet" href="conversor.css" />
+    <!--vincular o css-->
+
+    <title>Conversor de temperatura</title>
+    <!--Titulo da pagina (nome da aba)-->
+  </head>
+
+  <body>
+    <div class="container">
+      <h1>🌡️ Conversor de Temperatura</h1>
+
+      <input id="valor" type="number" placeholder="Digite a temperatura" />
+
+      <div class="selects">
+        <select id="de">
+          <option value="c">Celsius</option>
+          <option value="f">Fahrenheit</option>
+          <option value="k">Kelvin</option>
+        </select>
+
+        <span>➡️</span>
+
+        <select id="para">
+          <option value="c">Celsius</option>
+          <option value="f">Fahrenheit</option>
+          <option value="k">Kelvin</option>
+        </select>
+      </div>
+
+      <button id="btn">Converter</button>
+
+      <p class="resultado" id="resultado">Resultado: --</p>
+    </div>
+
+    <script>
+      const valor = document.getElementById("valor");
+      const de = document.getElementById("de");
+      const para = document.getElementById("para");
+      const btn = document.getElementById("btn");
+      const resultado = document.getElementById("resultado");
+
+      btn.addEventListener("click", function () {
+        let v = Number(valor.value);
+        let origem = de.value;
+        let destino = para.value;
+
+        if (valor.value === "") {
+          resultado.innerText = "Digite um valor!";
+          return;
+        }
+
+        let temp;
+
+        // Converter tudo para Celsius primeiro
+        if (origem === "c") temp = v;
+        if (origem === "f") temp = ((v - 32) * 5) / 9;
+        if (origem === "k") temp = v - 273.15;
+
+        // Converter de Celsius para destino
+        if (destino === "c") temp = temp;
+        if (destino === "f") temp = (temp * 9) / 5 + 32;
+        if (destino === "k") temp = temp + 273.15;
+
+        resultado.innerText = "Resultado: " + temp.toFixed(2);
+      });
+    </script>
+  </body>
+</html>

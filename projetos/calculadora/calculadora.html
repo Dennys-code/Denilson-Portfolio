@@ -1,0 +1,100 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!--grupo de caracteres-->
+
+    <link rel="stylesheet" href="calculadora.css" />
+    <!--vincular o css-->
+
+    <title>Calculadora</title>
+    <!--Titulo da pagina (nome da aba)-->
+  </head>
+  <body>
+    <div class="calculadora">
+      <input type="text" id="display" readonly />
+      <div class="botoes">
+        <button onclick="limpar()">C</button>
+        <button onclick="adicionar('/')">÷</button>
+        <button onclick="adicionar('*')">×</button>
+        <button onclick="apagar()">←</button>
+
+        <button onclick="adicionar('7')">7</button>
+        <button onclick="adicionar('8')">8</button>
+        <button onclick="adicionar('9')">9</button>
+        <button onclick="adicionar('-')">-</button>
+
+        <button onclick="adicionar('4')">4</button>
+        <button onclick="adicionar('5')">5</button>
+        <button onclick="adicionar('6')">6</button>
+        <button onclick="adicionar('+')">+</button>
+
+        <button onclick="adicionar('1')">1</button>
+        <button onclick="adicionar('2')">2</button>
+        <button onclick="adicionar('3')">3</button>
+        <button class="igual" onclick="calcular()">=</button>
+
+        <button class="zero" onclick="adicionar('0')">0</button>
+        <button onclick="adicionar('.')">.</button>
+      </div>
+    </div>
+
+    <script>
+      const display = document.getElementById("display");
+
+      function adicionar(valor) {
+        const ultimo = display.value.slice(-1);
+
+        if (["+", "-", "*", "/"].includes(valor)) {
+          if (display.value === "" || ["+", "-", "*", "/"].includes(ultimo)) {
+            return;
+          }
+        }
+
+        display.value += valor;
+      }
+
+      function limpar() {
+        display.value = "";
+      }
+
+      function apagar() {
+        display.value = display.value.slice(0, -1);
+      }
+
+      function calcular() {
+        if (display.value === "") return;
+
+        try {
+          display.value = eval(display.value);
+        } catch {
+          display.value = "Erro";
+        }
+      }
+
+      document.addEventListener("keydown", function (event) {
+        const tecla = event.key;
+
+        if ((tecla >= "0" && tecla <= "9") || tecla === ".") {
+          adicionar(tecla);
+        }
+
+        if (["+", "-", "*", "/"].includes(tecla)) {
+          adicionar(tecla);
+        }
+
+        if (tecla === "Enter") {
+          calcular();
+        }
+
+        if (tecla === "Backspace") {
+          apagar();
+        }
+
+        if (tecla === "Escape") {
+          limpar();
+        }
+      });
+    </script>
+  </body>
+</html>
